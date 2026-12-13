@@ -1,0 +1,292 @@
+---
+export const prerender = true;
+
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { SITE_CONFIG } from '../../../site.config';
+
+export async function getStaticPaths() {
+  const stories = await getCollection('stories');
+  const storyMap = new Map(stories.map((s) => [s.id, s]));
+  const allChapters = await getCollection('chapters');
+
+  return allChapters
+    .filter((ch) => storyMap.has(ch.data.storySlug))
+    .map((ch) => {
+      const story = storyMap.get(ch.data.storySlug)!;
+      const siblingChapters = allChapters
+        .filter((c) => c.data.storySlug === story.id)
+        .sort((a, b) => a.data.chapterNumber - b.data.chapterNumber);
+      const nextStory = stories
+        .sort((a, b) => a.data.order - b.data.order)
+        .find((s) => s.data.order > story.data.order) || stories[0];
+
+      return {
+        params: {
+          story: story.id,
+          chapter: String(ch.data.chapterNumber),
+        },
+        props: {
+          story,
+          chapterEntry: ch,
+          siblingChapters,
+          nextStory,
+        },
+      };
+    });
+}
+
+const { story, chapterEntry, siblingChapters, nextStory } = Astro.props;
+const { Content } = await chapterEntry.render();
+
+const currentNum = chapterEntry.data.chapterNumber;
+const prevChapter = siblingChapters.find((c) => c.data.chapterNumber === currentNum - 1);
+const nextChapter = siblingChapters.find((c) => c.data.chapterNumber === currentNum + 1);
+---
+
+<BaseLayout title={`${chapterEntry.data.title} — ${story.data.title}`} hideFooter={true}>
+  <!-- Top Reading Progress Bar -->
+  <div class="fixed top-0 left-0 right-0 h-0.5 z-50 bg-transparent pointer-events-none">
+    <div id="read-progress" class="h-full w-0 transition-[width] duration-75" style="background-color: var(--accent);"></div>
+  </div>
+
+  <!-- Reader Control Bar -->
+  <div class="sticky top-16 z-30 border-b border-theme bg-[color:var(--bg)]/95 backdrop-blur-sm">
+    <div class="max-w-3xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2 min-w-0">
+        <a
+          href={`/story/${story.id}`}
+          class="text-xs font-medium text-muted hover:text-[color:var(--text)] shrink-0"
+        >
+          ← {story.data.title}
+        </a>
+        <span class="text-muted text-xs">/</span>
+        <select
+          id="chapter-select"
+          aria-label="Jump to chapter"
+          class="text-xs surface-subtle border border-theme rounded-md px-2 py-1 max-w-[170px] sm:max-w-[240px] truncate focus:outline-none focus:border-[color:var(--accent)]"
+        >
+          {siblingChapters.map((c) => (
+            <option value={c.data.chapterNumber} selected={c.data.chapterNumber === currentNum}>
+              {c.data.title}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1.5 text-xs">
+        <div class="inline-flex rounded-md border border-theme overflow-hidden">
+          <button type="button" data-set-theme="light" class="theme-opt px-2 py-1 hover:bg-[color:var(--bg-subtle)]" title="Light theme">Light</button>
+          <button type="button" data-set-theme="sepia" class="theme-opt px-2 py-1 border-x border-theme hover:bg-[color:var(--bg-subtle)]" title="Sepia theme">Sepia</button>
+          <button type="button" data-set-theme="dark" class="theme-opt px-2 py-1 hover:bg-[color:var(--bg-subtle)]" title="Dark theme">Dark</button>
+        </div>
+
+        <div class="inline-flex rounded-md border border-theme overflow-hidden">
+          <button id="font-dec" type="button" class="px-2 py-1 hover:bg-[color:var(--bg-subtle)]" title="Smaller text">A-</button>
+          <button id="font-inc" type="button" class="px-2 py-1 border-l border-theme hover:bg-[color:var(--bg-subtle)]" title="Larger text">A+</button>
+        </div>
+
+        <button
+          id="font-family-btn"
+          type="button"
+          class="px-2.5 py-1 rounded-md border border-theme hover:bg-[color:var(--bg-subtle)]"
+          title="Toggle Serif or Sans font"
+        >
+          Serif
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chapter Content -->
+  <article class="max-w-[68ch] mx-auto px-5 sm:px-6 pt-12 pb-16">
+    <header class="text-center mb-10 pb-8 border-b border-theme">
+      <p class="text-xs uppercase tracking-[0.2em] text-[color:var(--accent)] font-medium">
+        {story.data.title}
+      </p>
+      <h1 class="font-display text-3xl sm:text-4xl font-semibold mt-2 leading-tight">
+        {chapterEntry.data.title}
+      </h1>
+      <p class="text-xs text-muted mt-3">
+        Chapter {currentNum} of {siblingChapters.length} · ~{chapterEntry.data.readingMinutes} min read
+      </p>
+    </header>
+
+    <div id="reader-body" class="reader-prose">
+      <Content />
+    </div>
+
+    <!-- End-of-Chapter Ornament -->
+    <div class="my-12 text-center text-muted text-sm tracking-[0.35em]" aria-hidden="true">
+      — ❖ —
+    </div>
+
+    <!-- Prev / Next Navigation -->
+    <nav class="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Chapter navigation">
+      {prevChapter ? (
+        <a
+          id="prev-chapter-link"
+          href={`/read/${story.id}/${prevChapter.data.chapterNumber}`}
+          class="surface border border-theme rounded-xl p-4 hover:border-[color:var(--accent)] transition-colors"
+        >
+          <span class="block text-xs text-muted">← Previous Chapter</span>
+          <span class="block font-serif text-sm font-medium mt-1 truncate">{prevChapter.data.title}</span>
+        </a>
+      ) : (
+        <a
+          href={`/story/${story.id}`}
+          class="surface border border-theme rounded-xl p-4 hover:border-[color:var(--accent)] transition-colors"
+        >
+          <span class="block text-xs text-muted">← Story Overview</span>
+          <span class="block font-serif text-sm font-medium mt-1 truncate">{story.data.title}</span>
+        </a>
+      )}
+
+      {nextChapter ? (
+        <a
+          id="next-chapter-link"
+          href={`/read/${story.id}/${nextChapter.data.chapterNumber}`}
+          class="btn-accent rounded-xl p-4 text-right shadow-sm"
+        >
+          <span class="block text-xs opacity-85">Next Chapter →</span>
+          <span class="block font-serif text-sm font-medium mt-1 truncate">{nextChapter.data.title}</span>
+        </a>
+      ) : (
+        <a
+          href={`/story/${nextStory.id}`}
+          class="btn-accent rounded-xl p-4 text-right shadow-sm"
+        >
+          <span class="block text-xs opacity-85">End of Story · Read Next →</span>
+          <span class="block font-serif text-sm font-medium mt-1 truncate">{nextStory.data.title}</span>
+        </a>
+      )}
+    </nav>
+
+    <!-- Subtle Ko-fi Support Card -->
+    <aside class="mt-10 surface-subtle border border-theme rounded-xl p-6 text-center">
+      <p class="font-display text-xl font-semibold">Enjoyed this chapter?</p>
+      <p class="text-sm text-muted mt-1 max-w-md mx-auto">
+        Every story on Dusk Ink Reads is free to read. If this chapter stayed with you, consider tipping a cup of tea on Ko-fi.
+      </p>
+      <a
+        href={SITE_CONFIG.kofiUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-block mt-4 px-5 py-2 rounded-lg text-xs font-medium btn-accent"
+      >
+        Tip on Ko-fi
+      </a>
+    </aside>
+  </article>
+
+  <script is:inline define:vars={{ storySlug: story.id, currentNum }}>
+    (function () {
+      // Save reading progress
+      try {
+        localStorage.setItem('duskink_last_read_' + storySlug, String(currentNum));
+      } catch (e) {}
+
+      // Chapter dropdown jump
+      const select = document.getElementById('chapter-select');
+      if (select) {
+        select.addEventListener('change', (e) => {
+          window.location.href = '/read/' + storySlug + '/' + e.target.value;
+        });
+      }
+
+      // Theme buttons
+      const themeBtns = Array.from(document.querySelectorAll('.theme-opt'));
+      function highlightTheme() {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        themeBtns.forEach((b) => {
+          const active = b.getAttribute('data-set-theme') === cur;
+          b.style.backgroundColor = active ? 'var(--accent)' : '';
+          b.style.color = active ? '#FAF7F2' : '';
+        });
+      }
+      highlightTheme();
+      themeBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          const t = b.getAttribute('data-set-theme');
+          document.documentElement.setAttribute('data-theme', t);
+          try { localStorage.setItem('duskink_theme', t); } catch (e) {}
+          highlightTheme();
+          window.dispatchEvent(new CustomEvent('duskink:theme-changed', { detail: t }));
+        });
+      });
+      window.addEventListener('duskink:theme-changed', highlightTheme);
+
+      // Font size & family controls
+      const body = document.getElementById('reader-body');
+      let fontSize = 19;
+      let fontMode = 'serif';
+      try {
+        const savedSize = Number(localStorage.getItem('duskink_font_size'));
+        if (savedSize >= 15 && savedSize <= 25) fontSize = savedSize;
+        const savedMode = localStorage.getItem('duskink_font_family');
+        if (savedMode === 'sans' || savedMode === 'serif') fontMode = savedMode;
+      } catch (e) {}
+
+      const fontBtn = document.getElementById('font-family-btn');
+      function applyTypography() {
+        if (!body) return;
+        body.style.setProperty('--reader-font-size', fontSize + 'px');
+        body.style.setProperty(
+          '--reader-font-family',
+          fontMode === 'sans'
+            ? '"Inter", system-ui, -apple-system, sans-serif'
+            : '"Newsreader", Georgia, serif'
+        );
+        if (fontBtn) fontBtn.textContent = fontMode === 'sans' ? 'Sans' : 'Serif';
+      }
+      applyTypography();
+
+      const decBtn = document.getElementById('font-dec');
+      const incBtn = document.getElementById('font-inc');
+      if (decBtn) {
+        decBtn.addEventListener('click', () => {
+          fontSize = Math.max(15, fontSize - 1);
+          try { localStorage.setItem('duskink_font_size', String(fontSize)); } catch (e) {}
+          applyTypography();
+        });
+      }
+      if (incBtn) {
+        incBtn.addEventListener('click', () => {
+          fontSize = Math.min(25, fontSize + 1);
+          try { localStorage.setItem('duskink_font_size', String(fontSize)); } catch (e) {}
+          applyTypography();
+        });
+      }
+      if (fontBtn) {
+        fontBtn.addEventListener('click', () => {
+          fontMode = fontMode === 'serif' ? 'sans' : 'serif';
+          try { localStorage.setItem('duskink_font_family', fontMode); } catch (e) {}
+          applyTypography();
+        });
+      }
+
+      // Reading progress bar
+      const bar = document.getElementById('read-progress');
+      function updateProgress() {
+        if (!bar) return;
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+        bar.style.width = pct + '%';
+      }
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      updateProgress();
+
+      // Keyboard navigation (Left/Right arrow)
+      window.addEventListener('keydown', (e) => {
+        if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        if (e.key === 'ArrowLeft') {
+          const prev = document.getElementById('prev-chapter-link');
+          if (prev) window.location.href = prev.getAttribute('href');
+        } else if (e.key === 'ArrowRight') {
+          const next = document.getElementById('next-chapter-link');
+          if (next) window.location.href = next.getAttribute('href');
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

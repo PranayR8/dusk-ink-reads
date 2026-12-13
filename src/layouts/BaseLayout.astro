@@ -1,0 +1,140 @@
+---
+import '../styles/global.css';
+import { SITE_CONFIG } from '../site.config';
+
+interface Props {
+  title: string;
+  description?: string;
+  hideFooter?: boolean;
+}
+
+const {
+  title,
+  description = SITE_CONFIG.tagline,
+  hideFooter = false,
+} = Astro.props;
+
+const fullTitle = title === SITE_CONFIG.name ? title : `${title} · ${SITE_CONFIG.name}`;
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <title>{fullTitle}</title>
+    <script is:inline>
+      (function () {
+        try {
+          const saved = localStorage.getItem('duskink_theme');
+          if (saved && ['light', 'sepia', 'dark'].includes(saved)) {
+            document.documentElement.setAttribute('data-theme', saved);
+          } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="font-sans antialiased selection:bg-[#B83B2A]/20">
+    <header class="sticky top-0 z-40 border-b border-theme backdrop-blur-md bg-[color:var(--bg)]/90">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-2.5 group">
+          <span
+            class="inline-flex items-center justify-center w-8 h-8 rounded-md text-xs font-serif font-semibold tracking-tight"
+            style="background-color: var(--accent); color: #FAF7F2;"
+            aria-hidden="true"
+          >
+            {SITE_CONFIG.chineseSeal}
+          </span>
+          <span class="font-display text-2xl font-semibold tracking-tight">
+            {SITE_CONFIG.name}
+          </span>
+        </a>
+
+        <nav class="flex items-center gap-2 sm:gap-4 text-sm">
+          <a href="/#library" class="text-muted hover:text-[color:var(--text)] transition-colors hidden sm:inline">
+            Library
+          </a>
+          <a
+            href={SITE_CONFIG.kofiUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3 py-1.5 rounded-full text-xs font-medium border border-theme hover:border-[color:var(--accent)] transition-colors"
+          >
+            Support on Ko-fi
+          </a>
+          <button
+            id="global-theme-btn"
+            type="button"
+            aria-label="Switch reading theme"
+            class="px-2.5 py-1.5 rounded-full text-xs font-medium surface-subtle border border-theme hover:border-[color:var(--accent)] transition-colors"
+          >
+            Theme
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    {!hideFooter && (
+      <footer class="mt-20 border-t border-theme">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted">
+          <div class="flex items-center gap-2">
+            <span class="font-display text-lg font-semibold text-[color:var(--text)]">
+              {SITE_CONFIG.name}
+            </span>
+            <span>·</span>
+            <span>Stories for quiet hours</span>
+          </div>
+          <div class="flex items-center gap-5">
+            <a href={SITE_CONFIG.kofiUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[color:var(--text)] transition-colors">
+              Ko-fi
+            </a>
+            <a href={SITE_CONFIG.tiktokUrl} target="_blank" rel="noopener noreferrer" class="hover:text-[color:var(--text)] transition-colors">
+              TikTok
+            </a>
+            <a href="/keystatic" class="hover:text-[color:var(--text)] transition-colors">
+              Writer Studio
+            </a>
+          </div>
+        </div>
+      </footer>
+    )}
+
+    <script is:inline>
+      (function () {
+        const themes = ['light', 'sepia', 'dark'];
+        const labels = { light: '☀ Light', sepia: '📜 Sepia', dark: '☾ Dark' };
+        const btn = document.getElementById('global-theme-btn');
+        function syncLabel() {
+          const cur = document.documentElement.getAttribute('data-theme') || 'light';
+          if (btn) btn.textContent = labels[cur] || 'Theme';
+        }
+        syncLabel();
+        if (btn) {
+          btn.addEventListener('click', () => {
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            const next = themes[(themes.indexOf(cur) + 1) % themes.length];
+            document.documentElement.setAttribute('data-theme', next);
+            try { localStorage.setItem('duskink_theme', next); } catch (e) {}
+            syncLabel();
+            window.dispatchEvent(new CustomEvent('duskink:theme-changed', { detail: next }));
+          });
+        }
+        window.addEventListener('duskink:theme-changed', syncLabel);
+      })();
+    </script>
+  </body>
+</html>

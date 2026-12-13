@@ -1,0 +1,118 @@
+---
+export const prerender = true;
+
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const stories = await getCollection('stories');
+  return stories.map((story) => ({
+    params: { slug: story.id },
+    props: { story },
+  }));
+}
+
+const { story } = Astro.props;
+const chapters = (await getCollection('chapters'))
+  .filter((ch) => ch.data.storySlug === story.id)
+  .sort((a, b) => a.data.chapterNumber - b.data.chapterNumber);
+
+const totalMinutes = chapters.reduce((acc, ch) => acc + ch.data.readingMinutes, 0);
+---
+
+<BaseLayout title={story.data.title} description={story.data.hook}>
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+    <a href="/" class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-[color:var(--text)] mb-8">
+      ← Back to Library
+    </a>
+
+    <div class="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-8 sm:gap-10 items-start">
+      <div class="w-48 sm:w-56 mx-auto md:mx-0 aspect-[3/4] rounded-xl overflow-hidden shadow-md border border-theme">
+        <img
+          src={story.data.cover}
+          alt={`Cover art for ${story.data.title}`}
+          class="w-full h-full object-cover"
+        />
+      </div>
+
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="pill-accent px-2.5 py-0.5 rounded-full font-medium">{story.data.genre}</span>
+          <span class="surface-subtle border border-theme px-2.5 py-0.5 rounded-full text-muted">
+            {story.data.status}
+          </span>
+          <span class="text-muted">
+            {chapters.length} chapters · ~{totalMinutes} min read
+          </span>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-5xl font-semibold leading-tight">
+          {story.data.title}
+        </h1>
+
+        <p class="text-sm text-muted">
+          {story.data.setting} · {story.data.trope}
+        </p>
+
+        <p class="font-serif text-base sm:text-lg leading-relaxed text-muted">
+          {story.data.synopsis}
+        </p>
+
+        <div class="pt-3 flex flex-wrap gap-3">
+          <a
+            href={`/read/${story.id}/1`}
+            class="btn-accent px-6 py-3 rounded-lg text-sm font-medium shadow-sm"
+          >
+            Start Chapter 1
+          </a>
+          <a
+            id="continue-reading-btn"
+            href={`/read/${story.id}/1`}
+            class="hidden px-5 py-3 rounded-lg text-sm font-medium surface border border-theme hover:border-[color:var(--accent)] transition-colors"
+          >
+            Continue Reading
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table of Contents -->
+    <section class="mt-14">
+      <h2 class="font-display text-2xl font-semibold mb-4">Chapters</h2>
+      <div class="surface border border-theme rounded-xl divide-y divide-[color:var(--border)] overflow-hidden">
+        {chapters.map((ch) => (
+          <a
+            href={`/read/${story.id}/${ch.data.chapterNumber}`}
+            class="flex items-center justify-between gap-4 px-5 py-4 hover:bg-[color:var(--bg-subtle)] transition-colors group"
+          >
+            <div class="flex items-baseline gap-3 min-w-0">
+              <span class="text-xs font-mono text-muted w-7 shrink-0">
+                {String(ch.data.chapterNumber).padStart(2, '0')}
+              </span>
+              <span class="font-serif text-base sm:text-lg group-hover:text-[color:var(--accent)] transition-colors truncate">
+                {ch.data.title}
+              </span>
+            </div>
+            <span class="text-xs text-muted shrink-0">
+              {ch.data.readingMinutes} min →
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+
+  <script is:inline define:vars={{ storySlug: story.id }}>
+    (function () {
+      try {
+        const last = localStorage.getItem('duskink_last_read_' + storySlug);
+        const btn = document.getElementById('continue-reading-btn');
+        if (last && Number(last) > 1 && btn) {
+          btn.href = '/read/' + storySlug + '/' + last;
+          btn.textContent = 'Continue Chapter ' + last;
+          btn.classList.remove('hidden');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</BaseLayout>

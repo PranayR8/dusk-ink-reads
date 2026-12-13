@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='light'] {
+  --bg: #FAF7F2;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #F2ECE1;
+  --text: #1E1D1B;
+  --text-muted: #5C5852;
+  --border: #E5DDD0;
+  --accent: #B83B2A;
+  --accent-hover: #962D1F;
+  --accent-soft: rgba(184, 59, 42, 0.1);
+}
+
+[data-theme='sepia'] {
+  --bg: #F4ECD8;
+  --bg-elevated: #FAF3E3;
+  --bg-subtle: #EAE0C8;
+  --text: #2C241B;
+  --text-muted: #6B5C4B;
+  --border: #DDD0B5;
+  --accent: #A63426;
+  --accent-hover: #84271C;
+  --accent-soft: rgba(166, 52, 38, 0.12);
+}
+
+[data-theme='dark'] {
+  --bg: #131316;
+  --bg-elevated: #1B1B20;
+  --bg-subtle: #23232A;
+  --text: #EAE6DF;
+  --text-muted: #A29C93;
+  --border: #2C2C35;
+  --accent: #D95B48;
+  --accent-hover: #E87463;
+  --accent-soft: rgba(217, 91, 72, 0.16);
+}
+
+html {
+  background-color: var(--bg);
+  color: var(--text);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  min-height: 100vh;
+}
+
+.surface {
+  background-color: var(--bg-elevated);
+  border-color: var(--border);
+}
+
+.surface-subtle {
+  background-color: var(--bg-subtle);
+  border-color: var(--border);
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.border-theme {
+  border-color: var(--border);
+}
+
+.btn-accent {
+  background-color: var(--accent);
+  color: #FAF7F2;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.btn-accent:hover {
+  background-color: var(--accent-hover);
+}
+
+.pill-accent {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Reader Typography */
+.reader-prose {
+  font-size: var(--reader-font-size, 19px);
+  line-height: 1.88;
+  font-family: var(--reader-font-family, "Newsreader", Georgia, serif);
+  color: var(--text);
+}
+
+.reader-prose p {
+  margin-bottom: 1.35em;
+  text-wrap: pretty;
+}
+
+.reader-prose p:first-of-type::first-letter {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  float: left;
+  font-size: 3.4em;
+  line-height: 0.84;
+  padding-right: 0.14em;
+  padding-top: 0.06em;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.reader-prose hr {
+  border: none;
+  text-align: center;
+  margin: 2.2em 0;
+}
+
+.reader-prose hr::after {
+  content: "❖";
+  color: var(--accent);
+  opacity: 0.65;
+  font-size: 0.9rem;
+}

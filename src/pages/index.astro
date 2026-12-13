@@ -1,0 +1,292 @@
+---
+export const prerender = true;
+
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_CONFIG } from '../site.config';
+
+const allStories = (await getCollection('stories')).sort((a, b) => a.data.order - b.data.order);
+const allChapters = await getCollection('chapters');
+
+const storyStats = new Map<string, { chapters: number; minutes: number }>();
+for (const ch of allChapters) {
+  const prev = storyStats.get(ch.data.storySlug) || { chapters: 0, minutes: 0 };
+  prev.chapters += 1;
+  prev.minutes += ch.data.readingMinutes;
+  storyStats.set(ch.data.storySlug, prev);
+}
+
+const featured = allStories.find((s) => s.data.featured) || allStories[0];
+const featuredStats = storyStats.get(featured.id) || { chapters: 8, minutes: 24 };
+const genres = ['All', 'Rebirth', 'Sad Romance', 'Xianxia', 'Historical'];
+---
+
+<BaseLayout title={SITE_CONFIG.name}>
+  <!-- Featured Story Hero -->
+  <section class="border-b border-theme">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-8 sm:gap-12 items-center">
+      <a href={`/story/${featured.id}`} class="block mx-auto md:mx-0 w-52 sm:w-60 group">
+        <div class="aspect-[3/4] rounded-xl overflow-hidden shadow-lg border border-theme transition-transform duration-300 group-hover:-translate-y-1">
+          <img
+            src={featured.data.cover}
+            alt={`Cover art for ${featured.data.title}`}
+            class="w-full h-full object-cover"
+          />
+        </div>
+      </a>
+
+      <div class="space-y-4 text-center md:text-left">
+        <div class="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-widest pill-accent px-3 py-1 rounded-full">
+          <span>Featured Novella</span>
+          <span>·</span>
+          <span>{featured.data.genre}</span>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-5xl font-semibold leading-tight tracking-tight">
+          {featured.data.title}
+        </h1>
+
+        <p class="text-sm text-muted">
+          {featured.data.setting} · {featured.data.trope}
+        </p>
+
+        <p class="font-serif text-lg leading-relaxed text-muted max-w-2xl">
+          {featured.data.hook}
+        </p>
+
+        <div class="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
+          <a
+            href={`/read/${featured.id}/1`}
+            class="btn-accent px-6 py-3 rounded-lg text-sm font-medium shadow-sm"
+          >
+            Start Reading Ch. 1
+          </a>
+          <a
+            href={`/story/${featured.id}`}
+            class="px-5 py-3 rounded-lg text-sm font-medium border border-theme hover:border-[color:var(--accent)] transition-colors"
+          >
+            Chapters ({featuredStats.chapters} · ~{featuredStats.minutes} min)
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Story Library -->
+  <section id="library" class="max-w-5xl mx-auto px-4 sm:px-6 py-14">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <div>
+        <h2 class="font-display text-3xl font-semibold">Complete Novellas</h2>
+        <p class="text-sm text-muted mt-1">
+          {allStories.length} complete stories · {allChapters.length} chapters ready to read free
+        </p>
+      </div>
+
+      <div class="w-full sm:w-64">
+        <input
+          id="story-search"
+          type="search"
+          placeholder="Search title, trope, or city..."
+          class="w-full px-3.5 py-2 text-sm rounded-lg surface border border-theme focus:outline-none focus:border-[color:var(--accent)]"
+        />
+      </div>
+    </div>
+
+    <!-- Genre Filter Pills -->
+    <div class="flex flex-wrap gap-2 mb-8" role="tablist" aria-label="Filter by genre">
+      {genres.map((g, i) => (
+        <button
+          type="button"
+          data-genre={g}
+          class:list={[
+            'genre-pill px-4 py-1.5 rounded-full text-xs font-medium border transition-colors',
+            i === 0
+              ? 'btn-accent border-transparent'
+              : 'surface border-theme text-muted hover:text-[color:var(--text)]',
+          ]}
+        >
+          {g}
+        </button>
+      ))}
+    </div>
+
+    <!-- Story Grid -->
+    <div id="story-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+      {allStories.map((story) => {
+        const stats = storyStats.get(story.id) || { chapters: 8, minutes: 24 };
+        const searchIndex = `${story.data.title} ${story.data.genre} ${story.data.setting} ${story.data.trope} ${story.data.hook}`.toLowerCase();
+        return (
+          <article
+            class="story-card group surface border border-theme rounded-xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+            data-genre={story.data.genre}
+            data-search={searchIndex}
+          >
+            <a href={`/story/${story.id}`} class="block aspect-[3/4] overflow-hidden bg-[color:var(--bg-subtle)]">
+              <img
+                src={story.data.cover}
+                alt={`Cover art for ${story.data.title}`}
+                loading="lazy"
+                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+            </a>
+            <div class="p-5 flex-1 flex flex-col">
+              <div class="flex items-center justify-between gap-2 text-xs mb-2">
+                <span class="pill-accent px-2.5 py-0.5 rounded-full font-medium">
+                  {story.data.genre}
+                </span>
+                <span class="text-muted">
+                  {stats.chapters} ch · ~{stats.minutes} min
+                </span>
+              </div>
+
+              <a href={`/story/${story.id}`} class="group-hover:text-[color:var(--accent)] transition-colors">
+                <h3 class="font-display text-2xl font-semibold leading-snug">
+                  {story.data.title}
+                </h3>
+              </a>
+
+              <p class="text-xs text-muted mt-1">{story.data.setting}</p>
+
+              <p class="font-serif text-sm text-muted leading-relaxed mt-3 line-clamp-3 flex-1">
+                {story.data.hook}
+              </p>
+
+              <div class="mt-4 pt-3 border-t border-theme flex items-center justify-between text-xs font-medium">
+                <span class="text-muted">{story.data.status}</span>
+                <a href={`/read/${story.id}/1`} class="text-[color:var(--accent)] hover:underline">
+                  Read Ch. 1 →
+                </a>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+
+    <p id="empty-state" class="hidden text-center text-muted py-12 font-serif text-lg">
+      No stories match that filter yet.
+    </p>
+  </section>
+
+  <!-- Reader Support & Alerts -->
+  <section class="max-w-5xl mx-auto px-4 sm:px-6 pb-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="surface border border-theme rounded-xl p-6 sm:p-7">
+        <p class="text-xs font-medium uppercase tracking-widest text-[color:var(--accent)]">
+          New Story Alerts
+        </p>
+        <h3 class="font-display text-2xl font-semibold mt-1">
+          Get notified when the next novella drops
+        </h3>
+        <p class="text-sm text-muted mt-2 leading-relaxed">
+          No spam—just a quiet email when a new complete story or early-access chapter goes live.
+        </p>
+        {SITE_CONFIG.newsletterAction ? (
+          <form action={SITE_CONFIG.newsletterAction} method="post" class="mt-4 flex gap-2">
+            <input
+              type="email"
+              name="email"
+              required
+              placeholder="you@example.com"
+              class="flex-1 px-3.5 py-2 text-sm rounded-lg surface-subtle border border-theme focus:outline-none focus:border-[color:var(--accent)]"
+            />
+            <button type="submit" class="btn-accent px-4 py-2 rounded-lg text-sm font-medium">
+              Join
+            </button>
+          </form>
+        ) : (
+          <form id="local-alert-form" class="mt-4 flex gap-2">
+            <input
+              type="email"
+              required
+              placeholder="you@example.com"
+              class="flex-1 px-3.5 py-2 text-sm rounded-lg surface-subtle border border-theme focus:outline-none focus:border-[color:var(--accent)]"
+            />
+            <button type="submit" class="btn-accent px-4 py-2 rounded-lg text-sm font-medium">
+              Join
+            </button>
+          </form>
+        )}
+        <p id="alert-msg" class="text-xs text-[color:var(--accent)] mt-2 hidden">
+          You're on the list! (Connect Buttondown or Formspree in src/site.config.ts to collect live emails.)
+        </p>
+      </div>
+
+      <div class="surface-subtle border border-theme rounded-xl p-6 sm:p-7 flex flex-col justify-between">
+        <div>
+          <p class="text-xs font-medium uppercase tracking-widest text-[color:var(--accent)]">
+            Support the Author
+          </p>
+          <h3 class="font-display text-2xl font-semibold mt-1">
+            Keep Dusk Ink Reads ad-free
+          </h3>
+          <p class="text-sm text-muted mt-2 leading-relaxed">
+            Every story here is free to read without pop-ups or paywalled cliffhangers. Buy a cup of tea on Ko-fi to fund the next novella and unlock early chapters.
+          </p>
+        </div>
+        <div class="mt-5">
+          <a
+            href={SITE_CONFIG.kofiUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 btn-accent px-5 py-2.5 rounded-lg text-sm font-medium"
+          >
+            Support on Ko-fi →
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script is:inline>
+    (function () {
+      const pills = Array.from(document.querySelectorAll('.genre-pill'));
+      const cards = Array.from(document.querySelectorAll('.story-card'));
+      const searchInput = document.getElementById('story-search');
+      const emptyState = document.getElementById('empty-state');
+      let activeGenre = 'All';
+
+      function filterCards() {
+        const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        let visible = 0;
+        cards.forEach((card) => {
+          const g = card.getAttribute('data-genre') || '';
+          const s = card.getAttribute('data-search') || '';
+          const matchGenre = activeGenre === 'All' || g === activeGenre;
+          const matchSearch = !q || s.includes(q);
+          const show = matchGenre && matchSearch;
+          card.style.display = show ? '' : 'none';
+          if (show) visible++;
+        });
+        if (emptyState) emptyState.classList.toggle('hidden', visible > 0);
+      }
+
+      pills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          activeGenre = pill.getAttribute('data-genre') || 'All';
+          pills.forEach((p) => {
+            const isSelected = p === pill;
+            p.classList.toggle('btn-accent', isSelected);
+            p.classList.toggle('border-transparent', isSelected);
+            p.classList.toggle('surface', !isSelected);
+            p.classList.toggle('border-theme', !isSelected);
+            p.classList.toggle('text-muted', !isSelected);
+          });
+          filterCards();
+        });
+      });
+
+      if (searchInput) searchInput.addEventListener('input', filterCards);
+
+      const alertForm = document.getElementById('local-alert-form');
+      const alertMsg = document.getElementById('alert-msg');
+      if (alertForm) {
+        alertForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          alertForm.reset();
+          if (alertMsg) alertMsg.classList.remove('hidden');
+        });
+      }
+    })();
+  </script>
+</BaseLayout>
