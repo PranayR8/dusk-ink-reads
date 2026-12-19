@@ -86,6 +86,37 @@ body {
   color: var(--accent);
 }
 
+[data-font-size='sm'] {
+  --reader-font-size: 17px;
+}
+
+[data-font-size='md'] {
+  --reader-font-size: 19px;
+}
+
+[data-font-size='lg'] {
+  --reader-font-size: 22px;
+}
+
+[data-font-family='serif'] {
+  --reader-font-family: "Newsreader", Georgia, serif;
+}
+
+[data-font-family='sans'] {
+  --reader-font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+/* Zero-flash active states for reader toolbar controls */
+[data-theme='light'] .theme-opt[data-set-theme='light'],
+[data-theme='sepia'] .theme-opt[data-set-theme='sepia'],
+[data-theme='dark'] .theme-opt[data-set-theme='dark'],
+[data-font-size='sm'] .size-opt[data-set-size='sm'],
+[data-font-size='md'] .size-opt[data-set-size='md'],
+[data-font-size='lg'] .size-opt[data-set-size='lg'] {
+  background-color: var(--accent);
+  color: #FAF7F2;
+}
+
 /* Reader Typography */
 .reader-prose {
   font-size: var(--reader-font-size, 19px);

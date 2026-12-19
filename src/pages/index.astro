@@ -22,6 +22,49 @@ const genres = ['All', 'Rebirth', 'Sad Romance', 'Xianxia', 'Historical'];
 ---
 
 <BaseLayout title={SITE_CONFIG.name}>
+  <!-- Continue Reading Banner (populated from localStorage) -->
+  <section id="continue-banner" class="hidden border-b border-theme bg-[color:var(--bg-subtle)]/70" aria-label="Continue reading">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3">
+      <div class="surface border border-theme rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 sm:gap-4 shadow-sm">
+        <a
+          id="continue-cover-link"
+          href="/"
+          class="shrink-0 w-10 sm:w-11 aspect-[3/4] rounded-md overflow-hidden border border-theme bg-[color:var(--bg-subtle)]"
+        >
+          <img id="continue-cover-img" src="" alt="" class="w-full h-full object-cover" />
+        </a>
+        <div class="min-w-0 flex-1">
+          <p class="text-[11px] font-medium uppercase tracking-widest text-[color:var(--accent)] leading-none">
+            Continue Reading
+          </p>
+          <a
+            id="continue-title-link"
+            href="/"
+            class="block font-display text-lg sm:text-xl font-semibold leading-tight truncate mt-0.5 hover:text-[color:var(--accent)] transition-colors"
+          ></a>
+          <p id="continue-meta" class="text-xs text-muted mt-0.5 truncate"></p>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <a
+            id="continue-resume-link"
+            href="/"
+            class="btn-accent px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-medium whitespace-nowrap"
+          >
+            Resume →
+          </a>
+          <button
+            id="continue-dismiss-btn"
+            type="button"
+            aria-label="Dismiss continue reading banner"
+            class="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-lg text-muted hover:text-[color:var(--text)] hover:bg-[color:var(--bg-subtle)] transition-colors text-lg leading-none"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Featured Story Hero -->
   <section class="border-b border-theme">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-8 sm:gap-12 items-center">
@@ -285,6 +328,63 @@ const genres = ['All', 'Rebirth', 'Sad Romance', 'Xianxia', 'Historical'];
           e.preventDefault();
           alertForm.reset();
           if (alertMsg) alertMsg.classList.remove('hidden');
+        });
+      }
+
+      // Continue Reading banner from localStorage
+      const CONTINUE_KEY = 'duskink_continue_reading';
+      const banner = document.getElementById('continue-banner');
+      const dismissBtn = document.getElementById('continue-dismiss-btn');
+
+      try {
+        const raw = localStorage.getItem(CONTINUE_KEY);
+        if (raw && banner) {
+          const data = JSON.parse(raw);
+          const slug = typeof data.storySlug === 'string' ? data.storySlug : '';
+          const title = typeof data.storyTitle === 'string' ? data.storyTitle.trim() : '';
+          const chNum = Number(data.chapterNumber);
+          const cover = typeof data.coverImage === 'string' ? data.coverImage : '';
+          const safeSlug = /^[a-z0-9-]+$/i.test(slug);
+          const safeChapter = Number.isInteger(chNum) && chNum >= 1;
+          const safeCover = cover && (/^\/[^/]/.test(cover) || /^https?:\/\//i.test(cover));
+
+          if (safeSlug && title && safeChapter) {
+            const targetUrl = '/read/' + encodeURIComponent(slug) + '/' + chNum;
+            const coverLink = document.getElementById('continue-cover-link');
+            const coverImg = document.getElementById('continue-cover-img');
+            const titleLink = document.getElementById('continue-title-link');
+            const metaEl = document.getElementById('continue-meta');
+            const resumeLink = document.getElementById('continue-resume-link');
+
+            if (coverLink && coverImg) {
+              if (safeCover) {
+                coverLink.setAttribute('href', targetUrl);
+                coverImg.setAttribute('src', cover);
+                coverImg.setAttribute('alt', 'Cover art for ' + title);
+                coverLink.classList.remove('hidden');
+              } else {
+                coverLink.classList.add('hidden');
+              }
+            }
+            if (titleLink) {
+              titleLink.setAttribute('href', targetUrl);
+              titleLink.textContent = title;
+            }
+            if (metaEl) {
+              metaEl.textContent = 'Chapter ' + chNum;
+            }
+            if (resumeLink) {
+              resumeLink.setAttribute('href', targetUrl);
+            }
+            banner.classList.remove('hidden');
+          }
+        }
+      } catch (e) {}
+
+      if (dismissBtn && banner) {
+        dismissBtn.addEventListener('click', () => {
+          banner.classList.add('hidden');
+          try { localStorage.removeItem(CONTINUE_KEY); } catch (e) {}
         });
       }
     })();

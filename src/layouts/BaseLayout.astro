@@ -18,7 +18,7 @@ const fullTitle = title === SITE_CONFIG.name ? title : `${title} · ${SITE_CONFI
 ---
 
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-font-size="md" data-font-family="serif">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -39,6 +39,21 @@ const fullTitle = title === SITE_CONFIG.name ? title : `${title} · ${SITE_CONFI
             document.documentElement.setAttribute('data-theme', saved);
           } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
             document.documentElement.setAttribute('data-theme', 'dark');
+          }
+          const savedSize = localStorage.getItem('duskink_font_size');
+          if (savedSize === 'sm' || savedSize === 'md' || savedSize === 'lg') {
+            document.documentElement.setAttribute('data-font-size', savedSize);
+          } else if (savedSize !== null) {
+            const n = Number(savedSize);
+            if (n >= 15 && n <= 25) {
+              const mapped = n <= 17 ? 'sm' : n >= 21 ? 'lg' : 'md';
+              document.documentElement.setAttribute('data-font-size', mapped);
+              localStorage.setItem('duskink_font_size', mapped);
+            }
+          }
+          const savedFont = localStorage.getItem('duskink_font_family');
+          if (savedFont === 'sans' || savedFont === 'serif') {
+            document.documentElement.setAttribute('data-font-family', savedFont);
           }
         } catch (e) {}
       })();

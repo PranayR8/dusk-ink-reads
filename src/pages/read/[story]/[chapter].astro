@@ -7,7 +7,8 @@ import { SITE_CONFIG } from '../../../site.config';
 
 export async function getStaticPaths() {
   const stories = await getCollection('stories');
-  const storyMap = new Map(stories.map((s) => [s.id, s]));
+  const sortedStories = [...stories].sort((a, b) => a.data.order - b.data.order);
+  const storyMap = new Map(sortedStories.map((s) => [s.id, s]));
   const allChapters = await getCollection('chapters');
 
   return allChapters
@@ -17,9 +18,12 @@ export async function getStaticPaths() {
       const siblingChapters = allChapters
         .filter((c) => c.data.storySlug === story.id)
         .sort((a, b) => a.data.chapterNumber - b.data.chapterNumber);
-      const nextStory = stories
-        .sort((a, b) => a.data.order - b.data.order)
-        .find((s) => s.data.order > story.data.order) || stories[0];
+      const currentIdx = sortedStories.findIndex((s) => s.id === story.id);
+      const otherStories = [
+        ...sortedStories.slice(currentIdx + 1),
+        ...sortedStories.slice(0, currentIdx),
+      ].filter((s) => s.id !== story.id);
+      const recommendedStories = otherStories.slice(0, 2);
 
       return {
         params: {
@@ -30,66 +34,73 @@ export async function getStaticPaths() {
           story,
           chapterEntry: ch,
           siblingChapters,
-          nextStory,
+          recommendedStories,
         },
       };
     });
 }
 
-const { story, chapterEntry, siblingChapters, nextStory } = Astro.props;
+const { story, chapterEntry, siblingChapters, recommendedStories } = Astro.props;
 const { Content } = await chapterEntry.render();
 
 const currentNum = chapterEntry.data.chapterNumber;
 const prevChapter = siblingChapters.find((c) => c.data.chapterNumber === currentNum - 1);
 const nextChapter = siblingChapters.find((c) => c.data.chapterNumber === currentNum + 1);
+const stripChapterPrefix = (title: string, num: number) =>
+  title.replace(new RegExp(`^Chapter\\s+${num}\\s*[:\\-—]\\s*`, 'i'), '').trim() || title;
+
+const kofiUrl = SITE_CONFIG.kofiUrl ? SITE_CONFIG.kofiUrl.trim() : '';
+const hasKofi = Boolean(kofiUrl);
 ---
 
 <BaseLayout title={`${chapterEntry.data.title} — ${story.data.title}`} hideFooter={true}>
   <!-- Top Reading Progress Bar -->
-  <div class="fixed top-0 left-0 right-0 h-0.5 z-50 bg-transparent pointer-events-none">
+  <div class="fixed top-0 left-0 right-0 h-[3px] z-50 bg-transparent pointer-events-none">
     <div id="read-progress" class="h-full w-0 transition-[width] duration-75" style="background-color: var(--accent);"></div>
   </div>
 
   <!-- Reader Control Bar -->
   <div class="sticky top-16 z-30 border-b border-theme bg-[color:var(--bg)]/95 backdrop-blur-sm">
-    <div class="max-w-3xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="max-w-3xl mx-auto px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <a
           href={`/story/${story.id}`}
-          class="text-xs font-medium text-muted hover:text-[color:var(--text)] shrink-0"
+          class="text-xs font-medium text-muted hover:text-[color:var(--text)] truncate max-w-[155px] sm:max-w-[190px]"
+          title={`Back to ${story.data.title}`}
         >
           ← {story.data.title}
         </a>
-        <span class="text-muted text-xs">/</span>
+        <span class="text-muted text-xs shrink-0">/</span>
         <select
           id="chapter-select"
           aria-label="Jump to chapter"
-          class="text-xs surface-subtle border border-theme rounded-md px-2 py-1 max-w-[170px] sm:max-w-[240px] truncate focus:outline-none focus:border-[color:var(--accent)]"
+          class="text-xs surface-subtle border border-theme rounded-md px-2 py-1.5 min-w-0 flex-1 sm:flex-initial sm:max-w-[205px] truncate focus:outline-none focus:border-[color:var(--accent)]"
         >
           {siblingChapters.map((c) => (
             <option value={c.data.chapterNumber} selected={c.data.chapterNumber === currentNum}>
-              {c.data.title}
+              Ch. {c.data.chapterNumber}: {stripChapterPrefix(c.data.title, c.data.chapterNumber)}
             </option>
           ))}
         </select>
       </div>
 
-      <div class="flex items-center gap-1.5 text-xs">
-        <div class="inline-flex rounded-md border border-theme overflow-hidden">
-          <button type="button" data-set-theme="light" class="theme-opt px-2 py-1 hover:bg-[color:var(--bg-subtle)]" title="Light theme">Light</button>
-          <button type="button" data-set-theme="sepia" class="theme-opt px-2 py-1 border-x border-theme hover:bg-[color:var(--bg-subtle)]" title="Sepia theme">Sepia</button>
-          <button type="button" data-set-theme="dark" class="theme-opt px-2 py-1 hover:bg-[color:var(--bg-subtle)]" title="Dark theme">Dark</button>
+      <div class="flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0">
+        <div class="inline-flex rounded-md border border-theme overflow-hidden" role="group" aria-label="Font size">
+          <button type="button" data-set-size="sm" class="size-opt px-2.5 py-1.5 whitespace-nowrap hover:bg-[color:var(--bg-subtle)] transition-colors" title="Small text">S</button>
+          <button type="button" data-set-size="md" class="size-opt px-2.5 py-1.5 border-x border-theme whitespace-nowrap hover:bg-[color:var(--bg-subtle)] transition-colors" title="Medium text">M</button>
+          <button type="button" data-set-size="lg" class="size-opt px-2.5 py-1.5 whitespace-nowrap hover:bg-[color:var(--bg-subtle)] transition-colors" title="Large text">L</button>
         </div>
 
-        <div class="inline-flex rounded-md border border-theme overflow-hidden">
-          <button id="font-dec" type="button" class="px-2 py-1 hover:bg-[color:var(--bg-subtle)]" title="Smaller text">A-</button>
-          <button id="font-inc" type="button" class="px-2 py-1 border-l border-theme hover:bg-[color:var(--bg-subtle)]" title="Larger text">A+</button>
+        <div class="inline-flex rounded-md border border-theme overflow-hidden" role="group" aria-label="Reading theme">
+          <button type="button" data-set-theme="light" class="theme-opt px-2.5 py-1.5 whitespace-nowrap hover:bg-[color:var(--bg-subtle)] transition-colors" title="Light theme">Light</button>
+          <button type="button" data-set-theme="sepia" class="theme-opt px-2.5 py-1.5 border-x border-theme whitespace-nowrap hover:bg-[color:var(--bg-subtle)] transition-colors" title="Sepia theme">Sepia</button>
+          <button type="button" data-set-theme="dark" class="theme-opt px-2.5 py-1.5 whitespace-nowrap hover:bg-[color:var(--bg-subtle)] transition-colors" title="Dark theme">Dark</button>
         </div>
 
         <button
           id="font-family-btn"
           type="button"
-          class="px-2.5 py-1 rounded-md border border-theme hover:bg-[color:var(--bg-subtle)]"
+          class="px-2.5 py-1.5 rounded-md border border-theme whitespace-nowrap hover:bg-[color:var(--bg-subtle)] transition-colors"
           title="Toggle Serif or Sans font"
         >
           Serif
@@ -121,69 +132,193 @@ const nextChapter = siblingChapters.find((c) => c.data.chapterNumber === current
       — ❖ —
     </div>
 
-    <!-- Prev / Next Navigation -->
-    <nav class="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Chapter navigation">
-      {prevChapter ? (
-        <a
-          id="prev-chapter-link"
-          href={`/read/${story.id}/${prevChapter.data.chapterNumber}`}
-          class="surface border border-theme rounded-xl p-4 hover:border-[color:var(--accent)] transition-colors"
-        >
-          <span class="block text-xs text-muted">← Previous Chapter</span>
-          <span class="block font-serif text-sm font-medium mt-1 truncate">{prevChapter.data.title}</span>
-        </a>
-      ) : (
-        <a
-          href={`/story/${story.id}`}
-          class="surface border border-theme rounded-xl p-4 hover:border-[color:var(--accent)] transition-colors"
-        >
-          <span class="block text-xs text-muted">← Story Overview</span>
-          <span class="block font-serif text-sm font-medium mt-1 truncate">{story.data.title}</span>
-        </a>
-      )}
-
-      {nextChapter ? (
+    <!-- End-of-Chapter Binge & Support Funnel -->
+    {nextChapter ? (
+      <section class="space-y-4" aria-label="Chapter navigation">
         <a
           id="next-chapter-link"
           href={`/read/${story.id}/${nextChapter.data.chapterNumber}`}
-          class="btn-accent rounded-xl p-4 text-right shadow-sm"
+          class="group block rounded-2xl p-5 sm:p-6 btn-accent shadow-md transition-transform duration-200 hover:-translate-y-0.5"
         >
-          <span class="block text-xs opacity-85">Next Chapter →</span>
-          <span class="block font-serif text-sm font-medium mt-1 truncate">{nextChapter.data.title}</span>
+          <div class="flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <span class="block text-[11px] font-medium uppercase tracking-[0.2em] opacity-85">
+                Next Chapter · Chapter {nextChapter.data.chapterNumber}
+              </span>
+              <span class="block font-display text-2xl sm:text-3xl font-semibold leading-tight mt-1">
+                {stripChapterPrefix(nextChapter.data.title, nextChapter.data.chapterNumber)}
+              </span>
+              <span class="block text-xs opacity-85 mt-1.5">
+                ~{nextChapter.data.readingMinutes} min read
+              </span>
+            </div>
+            <span
+              class="shrink-0 w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-lg transition-transform duration-200 group-hover:translate-x-1"
+              aria-hidden="true"
+            >
+              →
+            </span>
+          </div>
         </a>
-      ) : (
-        <a
-          href={`/story/${nextStory.id}`}
-          class="btn-accent rounded-xl p-4 text-right shadow-sm"
-        >
-          <span class="block text-xs opacity-85">End of Story · Read Next →</span>
-          <span class="block font-serif text-sm font-medium mt-1 truncate">{nextStory.data.title}</span>
-        </a>
-      )}
-    </nav>
 
-    <!-- Subtle Ko-fi Support Card -->
-    <aside class="mt-10 surface-subtle border border-theme rounded-xl p-6 text-center">
-      <p class="font-display text-xl font-semibold">Enjoyed this chapter?</p>
-      <p class="text-sm text-muted mt-1 max-w-md mx-auto">
-        Every story on Dusk Ink Reads is free to read. If this chapter stayed with you, consider tipping a cup of tea on Ko-fi.
-      </p>
-      <a
-        href={SITE_CONFIG.kofiUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-block mt-4 px-5 py-2 rounded-lg text-xs font-medium btn-accent"
-      >
-        Tip on Ko-fi
-      </a>
-    </aside>
+        <nav class="flex items-center justify-between gap-3 text-xs font-medium text-muted pt-1" aria-label="Secondary chapter navigation">
+          {prevChapter ? (
+            <a
+              id="prev-chapter-link"
+              href={`/read/${story.id}/${prevChapter.data.chapterNumber}`}
+              class="hover:text-[color:var(--text)] transition-colors truncate"
+            >
+              ← Ch. {prevChapter.data.chapterNumber}: {stripChapterPrefix(prevChapter.data.title, prevChapter.data.chapterNumber)}
+            </a>
+          ) : (
+            <a
+              href={`/story/${story.id}`}
+              class="hover:text-[color:var(--text)] transition-colors truncate"
+            >
+              ← Back to {story.data.title}
+            </a>
+          )}
+          <a
+            href={`/story/${story.id}`}
+            class="hover:text-[color:var(--text)] transition-colors shrink-0"
+          >
+            All Chapters
+          </a>
+        </nav>
+
+        {hasKofi && (
+          <aside class="mt-8 surface-subtle border border-theme rounded-xl px-5 py-5 text-center">
+            <p class="font-display text-lg font-semibold">Enjoying this chapter?</p>
+            <p class="text-xs sm:text-sm text-muted mt-1 max-w-md mx-auto">
+              Every story on Dusk Ink Reads is free to read. If it stayed with you, you can leave a quiet tip on Ko-fi.
+            </p>
+            <a
+              href={kofiUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 mt-3.5 px-4 py-2 rounded-lg text-xs font-medium surface border border-theme hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] transition-colors"
+            >
+              Tip a cup of tea on Ko-fi →
+            </a>
+          </aside>
+        )}
+      </section>
+    ) : (
+      <section class="space-y-6" aria-label="Story complete">
+        <div class="surface-subtle border border-theme rounded-2xl p-6 sm:p-8">
+          <div class="text-center max-w-lg mx-auto">
+            <p class="text-[11px] font-medium uppercase tracking-[0.2em] text-[color:var(--accent)]">
+              Story Complete · {story.data.title}
+            </p>
+            <h2 class="font-display text-3xl sm:text-4xl font-semibold mt-1.5 leading-tight">
+              Finished the story?
+            </h2>
+            <p class="text-sm text-muted mt-2 leading-relaxed">
+              Thank you for spending these quiet hours with us. Every novella here is free and ad-free.
+            </p>
+
+            {hasKofi && (
+              <div class="mt-5">
+                <a
+                  href={kofiUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs sm:text-sm font-medium btn-accent shadow-sm"
+                >
+                  Buy a cup of tea on Ko-fi →
+                </a>
+              </div>
+            )}
+          </div>
+
+          {recommendedStories.length > 0 && (
+            <div class="mt-8 pt-7 border-t border-theme">
+              <p class="text-[11px] font-medium uppercase tracking-[0.2em] text-muted text-center sm:text-left mb-4">
+                Read Next
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {recommendedStories.map((rec) => (
+                  <a
+                    href={`/story/${rec.id}`}
+                    class="group surface border border-theme rounded-xl p-3 flex gap-3.5 items-start hover:border-[color:var(--accent)] hover:-translate-y-0.5 transition-all duration-200 shadow-sm"
+                  >
+                    <div class="w-20 shrink-0 aspect-[3/4] rounded-lg overflow-hidden border border-theme bg-[color:var(--bg-subtle)]">
+                      <img
+                        src={rec.data.cover}
+                        alt={`Cover art for ${rec.data.title}`}
+                        loading="lazy"
+                        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <span class="inline-block pill-accent px-2 py-0.5 rounded-full text-[10px] font-medium">
+                        {rec.data.genre}
+                      </span>
+                      <h3 class="font-display text-xl font-semibold leading-snug mt-1 group-hover:text-[color:var(--accent)] transition-colors">
+                        {rec.data.title}
+                      </h3>
+                      <p class="font-serif text-xs text-muted leading-relaxed mt-1 line-clamp-3">
+                        {rec.data.hook}
+                      </p>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <nav class="flex items-center justify-between gap-3 text-xs font-medium text-muted pt-1" aria-label="Chapter navigation">
+          {prevChapter ? (
+            <a
+              id="prev-chapter-link"
+              href={`/read/${story.id}/${prevChapter.data.chapterNumber}`}
+              class="hover:text-[color:var(--text)] transition-colors truncate"
+            >
+              ← Ch. {prevChapter.data.chapterNumber}: {stripChapterPrefix(prevChapter.data.title, prevChapter.data.chapterNumber)}
+            </a>
+          ) : (
+            <a
+              href={`/story/${story.id}`}
+              class="hover:text-[color:var(--text)] transition-colors truncate"
+            >
+              ← Back to {story.data.title}
+            </a>
+          )}
+          <a
+            href="/#library"
+            class="hover:text-[color:var(--text)] transition-colors shrink-0"
+          >
+            Browse Library →
+          </a>
+        </nav>
+      </section>
+    )}
   </article>
 
-  <script is:inline define:vars={{ storySlug: story.id, currentNum }}>
+  <script
+    is:inline
+    define:vars={{
+      storySlug: story.id,
+      storyTitle: story.data.title,
+      coverImage: story.data.cover,
+      currentNum,
+    }}
+  >
     (function () {
-      // Save reading progress
+      // Save reading progress (per-story legacy key + homepage Continue Reading record)
       try {
         localStorage.setItem('duskink_last_read_' + storySlug, String(currentNum));
+        localStorage.setItem(
+          'duskink_continue_reading',
+          JSON.stringify({
+            storySlug: storySlug,
+            storyTitle: storyTitle,
+            chapterNumber: currentNum,
+            coverImage: coverImage,
+            updatedAt: Date.now(),
+          })
+        );
       } catch (e) {}
 
       // Chapter dropdown jump
@@ -194,86 +329,85 @@ const nextChapter = siblingChapters.find((c) => c.data.chapterNumber === current
         });
       }
 
-      // Theme buttons
-      const themeBtns = Array.from(document.querySelectorAll('.theme-opt'));
-      function highlightTheme() {
-        const cur = document.documentElement.getAttribute('data-theme') || 'light';
-        themeBtns.forEach((b) => {
-          const active = b.getAttribute('data-set-theme') === cur;
-          b.style.backgroundColor = active ? 'var(--accent)' : '';
-          b.style.color = active ? '#FAF7F2' : '';
-        });
-      }
-      highlightTheme();
-      themeBtns.forEach((b) => {
-        b.addEventListener('click', () => {
-          const t = b.getAttribute('data-set-theme');
-          document.documentElement.setAttribute('data-theme', t);
-          try { localStorage.setItem('duskink_theme', t); } catch (e) {}
-          highlightTheme();
-          window.dispatchEvent(new CustomEvent('duskink:theme-changed', { detail: t }));
-        });
-      });
-      window.addEventListener('duskink:theme-changed', highlightTheme);
-
-      // Font size & family controls
-      const body = document.getElementById('reader-body');
-      let fontSize = 19;
-      let fontMode = 'serif';
-      try {
-        const savedSize = Number(localStorage.getItem('duskink_font_size'));
-        if (savedSize >= 15 && savedSize <= 25) fontSize = savedSize;
-        const savedMode = localStorage.getItem('duskink_font_family');
-        if (savedMode === 'sans' || savedMode === 'serif') fontMode = savedMode;
-      } catch (e) {}
-
-      const fontBtn = document.getElementById('font-family-btn');
-      function applyTypography() {
-        if (!body) return;
-        body.style.setProperty('--reader-font-size', fontSize + 'px');
-        body.style.setProperty(
-          '--reader-font-family',
-          fontMode === 'sans'
-            ? '"Inter", system-ui, -apple-system, sans-serif'
-            : '"Newsreader", Georgia, serif'
-        );
-        if (fontBtn) fontBtn.textContent = fontMode === 'sans' ? 'Sans' : 'Serif';
-      }
-      applyTypography();
-
-      const decBtn = document.getElementById('font-dec');
-      const incBtn = document.getElementById('font-inc');
-      if (decBtn) {
-        decBtn.addEventListener('click', () => {
-          fontSize = Math.max(15, fontSize - 1);
-          try { localStorage.setItem('duskink_font_size', String(fontSize)); } catch (e) {}
-          applyTypography();
-        });
-      }
-      if (incBtn) {
-        incBtn.addEventListener('click', () => {
-          fontSize = Math.min(25, fontSize + 1);
-          try { localStorage.setItem('duskink_font_size', String(fontSize)); } catch (e) {}
-          applyTypography();
-        });
-      }
-      if (fontBtn) {
-        fontBtn.addEventListener('click', () => {
-          fontMode = fontMode === 'serif' ? 'sans' : 'serif';
-          try { localStorage.setItem('duskink_font_family', fontMode); } catch (e) {}
-          applyTypography();
-        });
-      }
-
-      // Reading progress bar
+      // Reading progress bar (declared early so font changes can trigger recalculation)
       const bar = document.getElementById('read-progress');
+      let rafPending = false;
       function updateProgress() {
         if (!bar) return;
         const docH = document.documentElement.scrollHeight - window.innerHeight;
         const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
         bar.style.width = pct + '%';
       }
-      window.addEventListener('scroll', updateProgress, { passive: true });
+      function scheduleProgress() {
+        if (rafPending) return;
+        rafPending = true;
+        window.requestAnimationFrame(() => {
+          rafPending = false;
+          updateProgress();
+        });
+      }
+
+      // Theme buttons (CSS handles active highlight zero-flash; JS keeps aria-pressed in sync)
+      const themeBtns = Array.from(document.querySelectorAll('.theme-opt'));
+      function syncThemeState() {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        themeBtns.forEach((b) => {
+          const active = b.getAttribute('data-set-theme') === cur;
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+      syncThemeState();
+      themeBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          const t = b.getAttribute('data-set-theme');
+          document.documentElement.setAttribute('data-theme', t);
+          try { localStorage.setItem('duskink_theme', t); } catch (e) {}
+          syncThemeState();
+          window.dispatchEvent(new CustomEvent('duskink:theme-changed', { detail: t }));
+        });
+      });
+      window.addEventListener('duskink:theme-changed', syncThemeState);
+
+      // Font size (S / M / L) & family controls
+      const sizeBtns = Array.from(document.querySelectorAll('.size-opt'));
+      function syncSizeState() {
+        const cur = document.documentElement.getAttribute('data-font-size') || 'md';
+        sizeBtns.forEach((b) => {
+          const active = b.getAttribute('data-set-size') === cur;
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+      syncSizeState();
+      sizeBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          const s = b.getAttribute('data-set-size');
+          if (s !== 'sm' && s !== 'md' && s !== 'lg') return;
+          document.documentElement.setAttribute('data-font-size', s);
+          try { localStorage.setItem('duskink_font_size', s); } catch (e) {}
+          syncSizeState();
+          scheduleProgress();
+        });
+      });
+
+      const fontBtn = document.getElementById('font-family-btn');
+      function syncFontLabel() {
+        const cur = document.documentElement.getAttribute('data-font-family') || 'serif';
+        if (fontBtn) fontBtn.textContent = cur === 'sans' ? 'Sans' : 'Serif';
+      }
+      syncFontLabel();
+      if (fontBtn) {
+        fontBtn.addEventListener('click', () => {
+          const cur = document.documentElement.getAttribute('data-font-family') || 'serif';
+          const next = cur === 'serif' ? 'sans' : 'serif';
+          document.documentElement.setAttribute('data-font-family', next);
+          try { localStorage.setItem('duskink_font_family', next); } catch (e) {}
+          syncFontLabel();
+          scheduleProgress();
+        });
+      }
+
+      window.addEventListener('scroll', scheduleProgress, { passive: true });
+      window.addEventListener('resize', scheduleProgress, { passive: true });
       updateProgress();
 
       // Keyboard navigation (Left/Right arrow)
